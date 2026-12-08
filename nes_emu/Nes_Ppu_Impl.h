@@ -1,5 +1,6 @@
 
 // NES PPU misc functions and setup
+// Miyoo Q2 changes (2026-12-08): honor CHR-RAM bank mappings on writes.
 
 // Nes_Emu 0.7.0
 
@@ -200,23 +201,23 @@ inline int Nes_Ppu_Impl::sprite_tile_index( uint8_t const* sprite ) const
 inline int Nes_Ppu_Impl::write_2007( int data )
 {
 	int addr = vram_addr;
-	uint8_t * chr_ram = this->chr_ram; // pre-read
 	int changed = addr + addr_inc;
-	unsigned const divisor = bytes_per_tile * 8;
-	int mod_index = (unsigned) addr / divisor % (0x4000 / divisor);
 	vram_addr = changed;
 	changed ^= addr;
 	addr &= 0x3fff;
 	
-	// use index into modified_tiles [] since it's calculated sooner than addr is masked
-	if ( (unsigned) mod_index < 0x2000 / divisor )
+	if ( addr < 0x2000 )
 	{
-		// Avoid overhead of checking for read-only CHR; if that is the case,
-		// this modification will be ignored.
-		int mod = modified_tiles [mod_index];
-		chr_ram [addr] = data;
-		any_tiles_modified = true;
-		modified_tiles [mod_index] = mod | (1 << ((unsigned) addr / bytes_per_tile % 8));
+		if ( chr_is_writable )
+		{
+			// CHR-RAM mappers such as VRC7 can permute the 1 KiB pages.
+			// Both the write and the tile-cache invalidation use the mapped address.
+			unsigned offset = chr_pages [addr / chr_page_size] + addr;
+			unsigned tile = offset / bytes_per_tile;
+			chr_ram [offset] = data;
+			modified_tiles [tile / 8] |= 1 << (tile % 8);
+			any_tiles_modified = true;
+		}
 	}
 	else if ( addr < 0x3f00 )
 	{

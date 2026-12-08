@@ -1,4 +1,5 @@
 // Nes_Emu 0.5.4. http://www.slack.net/~ant/
+// Miyoo Q2 changes (2026-12-08): enable WRAM for expanded VRC7 images.
 
 #include "Nes_Mapper.h"
 #include "Nes_Vrc7.h"
@@ -105,7 +106,12 @@ public:
 	{
 		mirroring = data;
 		
-		enable_sram( data & 128, data & 64 );
+		// Expanded iNES VRC7 hacks can use WRAM before writing $E000.
+		// Match FCEUmm's always-writable WRAM for these non-hardware images.
+		if ( cart().prg_size() == 1024L * 1024 && !cart().chr_size() )
+			enable_sram();
+		else
+			enable_sram( data & 128, data & 64 );
 
 		if ( data & 2 )
 			mirror_single( data & 1 );

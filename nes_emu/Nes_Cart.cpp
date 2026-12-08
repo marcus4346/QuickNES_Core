@@ -1,5 +1,6 @@
 
 // Nes_Emu 0.7.0. http://www.slack.net/~ant/
+// Miyoo Q2 changes (2026-12-08): preserve mapper flags in NES 2.0 headers.
 
 #include "Nes_Cart.h"
 
@@ -102,7 +103,8 @@ const char * Nes_Cart::load_ines( Auto_File_Reader in )
 	if ( 0 != memcmp( h.signature, "NES\x1A", 4 ) )
 		return not_ines_file;
 	
-	if ( h.zero [7] ) // handle header defaced by a fucking idiot's handle
+	// Byte 15 can be nonzero in a NES 2.0 header (e.g. the input device).
+	if ( h.zero [7] && (h.flags2 & 0x0c) != 0x08 )
 		h.flags2 = 0;
 	
 	set_mapper( h.flags, h.flags2 );
